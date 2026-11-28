@@ -70,6 +70,11 @@ summary{font:400 18px var(--px);cursor:pointer;margin:18px 0 0}
 .sm{grid-template-columns:repeat(auto-fill,minmax(96px,1fr))}
 .sm .st{padding:6px;font-size:12px}
 .sm .st b{font-size:22px}
+.tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(165px,1fr));gap:8px}
+.tile{background:var(--panel);border:2px solid var(--line);border-radius:4px;padding:10px;display:flex;flex-direction:column;gap:2px}
+.tile b{font:400 22px var(--px)}
+.tile small{color:var(--mute);font-size:12px}
+.up{color:var(--coral)}.dn{color:var(--grass)}
 @media(max-width:520px){.cols{grid-template-columns:1fr}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
@@ -84,6 +89,7 @@ summary{font:400 18px var(--px);cursor:pointer;margin:18px 0 0}
   <button role="tab" data-tab="exp" aria-selected="false">支出</button>
   <button role="tab" data-tab="alc" aria-selected="false">配置</button>
   <button role="tab" data-tab="inv" aria-selected="false">投資</button>
+  <button role="tab" data-tab="mk" aria-selected="false">行情</button>
   <button role="tab" data-tab="bs" aria-selected="false">資產負債表</button>
   <button role="tab" data-tab="game" aria-selected="false">闖關</button>
  </nav>
@@ -126,6 +132,18 @@ summary{font:400 18px var(--px);cursor:pointer;margin:18px 0 0}
  <p class="hint">價格來自免費公開來源，可能延遲、被限流或暫時失敗，僅供記帳參考。投資市值會自動算進資產負債表的非流動資產。</p>
 </section>
 
+<section id="p-mk">
+ <h2>行情</h2>
+ <p class="hint">市場指數與自選股的現價、漲跌、漲幅、開盤價。停在這個分頁時每 30 秒自動更新。紅漲綠跌。台指期與台股即時報價需要先在「投資」分頁填好價格轉接網址。</p>
+ <div class="goal"><button class="btn alt" id="mkr">立即更新</button><span class="hint" id="mkst" style="margin:0"></span></div>
+ <div class="tiles" id="mk-tiles"></div>
+ <h3 style="font:400 18px var(--px);margin:22px 0 8px">自選股（不用持有也能看）</h3>
+ <div id="mk-watch"></div>
+ <div class="goal"><input id="wIn" placeholder="代號：2330、NVDA、ETH-USD" style="flex:1 1 200px;width:auto"><button class="btn" id="wadd">＋ 加入</button></div>
+ <details><summary style="font-size:14px">更新記錄（出問題時請複製給我）</summary><pre id="mklog" style="white-space:pre-wrap;font-size:12px;color:var(--mute)"></pre></details>
+ <p class="hint">資料來自證交所、期交所與 Yahoo，可能延遲數秒到數分鐘，僅供參考，不構成投資建議。</p>
+</section>
+
 <section id="p-bs">
  <h2>資產負債表</h2>
  <p class="hint">輸入今天的資產與負債。系統會算出淨值、負債比率與流動比率。</p>
@@ -157,11 +175,11 @@ const FQ=[['m','每月'],['y','每年']],TY=[['c','流動'],['n','非流動']];
 const SCH={inc:{x:[['f',FQ]],ph:'收入項目',d:{f:'m'}},exp:{x:[['c',CATS.map(c=>[c,c])],['f',FQ]],ph:'支出項目',d:{f:'m',c:'生活開銷'}},inv:{x:[],d:{t:'s',sym:'',q:0,cost:0,p:0}},ast:{x:[['t',TY]],ph:'資產項目',d:{t:'c'}},lia:{x:[['t',TY]],ph:'負債項目',d:{t:'c'}}};
 const def=()=>({inc:[{n:'薪資',a:0,f:'m'},{n:'獎金',a:0,f:'m'},{n:'年終獎金',a:0,f:'y'},{n:'額外收入',a:0,f:'m'}],
 exp:[{n:'房租／管理費',a:0,f:'m',c:'固定支出'},{n:'餐費與日常',a:0,f:'m',c:'生活開銷'},{n:'定期定額投資',a:0,f:'m',c:'投資'},{n:'娛樂',a:0,f:'m',c:'娛樂'}],
-ast:[{n:'現金與活存',a:0,t:'c'},{n:'不動產',a:0,t:'n'}],inv:[],fx:32,lastDay:'',
+ast:[{n:'現金與活存',a:0,t:'c'},{n:'不動產',a:0,t:'n'}],inv:[],fx:32,lastDay:'',watch:[{sym:'2330'},{sym:'NVDA'}],
 lia:[{n:'信用卡',a:0,t:'c'},{n:'房貸',a:0,t:'n'}],
 alloc:{生活開銷:40,固定支出:25,投資:20,娛樂:5,其他:0},goal:0});
 let D;try{D=JSON.parse(localStorage.getItem('mq-family-v1'))}catch(e){}
-D=D||def();D.inv=D.inv||[];D.fx=D.fx||32;D.lastDay=D.lastDay||'';D.proxy=D.proxy||'';
+D=D||def();D.inv=D.inv||[];D.fx=D.fx||32;D.lastDay=D.lastDay||'';D.proxy=D.proxy||'';D.watch=D.watch||[{sym:'2330'},{sym:'NVDA'}];
 const save=()=>{try{localStorage.setItem('mq-family-v1',JSON.stringify(D))}catch(e){}};
 const fmt=n=>(n<0?'-':'')+'NT$ '+Math.round(Math.abs(n)).toLocaleString('zh-TW');
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
@@ -197,16 +215,20 @@ const ACH=(()=>{const a=[],add=(i,n,f)=>a.push([i,n,f]);
  add('🗂️','盤點 5 項資產',x=>x.astN>=5);add('✅','支出都在配置內',x=>x.within);
  return a})();
 const PUB=[['代理1',x=>'https://api.allorigins.win/raw?url='+encodeURIComponent(x)],['代理2',x=>'https://api.codetabs.com/v1/proxy?quest='+encodeURIComponent(x)]];
-const log=m=>{const el=$('updlog');if(el)el.textContent+=m+'\n'};
+let curTab='inc';
+const log=m=>{const el=$(curTab==='mk'?'mklog':'updlog');if(el)el.textContent+=m+'\n'};
 let busy=false;
-async function getText(u,pub){
- const L=[['直連',x=>x]];
+const NODIRECT=new Set();
+async function getText(u,pub,o){
+ o=o||{};const L=[],host=(u.match(/^https?:\/\/([^\/]+)/)||[])[1];
+ if(!NODIRECT.has(host))L.push(['直連',x=>x]);
  if(D.proxy)L.push(['自架轉接',x=>D.proxy.replace(/\/+$/,'')+'/?url='+encodeURIComponent(x)]);
- else if(pub)L.push(...PUB);
+ else if(pub&&!o.method)L.push(...PUB);
  for(const [w,f] of L){
-  try{const r=await Promise.race([fetch(f(u)),new Promise((_,no)=>setTimeout(()=>no(new Error('逾時')),9000))]);if(r.ok)return await r.text();log('  '+w+' HTTP '+r.status)}catch(e){log('  '+w+' 失敗：'+(e.message||e))}}
+  try{const r=await Promise.race([fetch(f(u),o.method?{method:o.method,body:o.body,headers:o.headers}:undefined),new Promise((_,no)=>setTimeout(()=>no(new Error('逾時')),9000))]);if(r.ok)return await r.text();log('  '+host+' '+w+' HTTP '+r.status)}
+  catch(e){log('  '+host+' '+w+' 失敗：'+(e.message||e));if(w==='直連'&&/fetch/i.test(String(e.message)))NODIRECT.add(host)}}
  return null}
-async function getJ(u,proxy){const t=await getText(u,proxy);try{return t&&JSON.parse(t)}catch(e){log('  回應不是 JSON');return null}}
+async function getJ(u,proxy,o){const t=await getText(u,proxy,o);try{return t&&JSON.parse(t)}catch(e){log('  回應不是 JSON');return null}}
 const arr=async u=>{const a=await getJ(u,true);return Array.isArray(a)?a:[]};
 async function yahoo(sym){const j=await getJ('https://query1.finance.yahoo.com/v8/finance/chart/'+encodeURIComponent(sym)+'?interval=1d&range=1d',true);
  const p=j&&j.chart&&j.chart.result&&j.chart.result[0]&&j.chart.result[0].meta&&j.chart.result[0].meta.regularMarketPrice;return p>0?p:null}
@@ -241,7 +263,7 @@ async function updatePrices(){
    }else{log('美股 '+q+'：Yahoo');p=await yahoo(q);
     if(!p){log('改用 Stooq');src='Stooq';p=await stooq(q)}}
    mark(h,p,src)}
-  if(ok&&D.inv.some(h=>curOf(h)==='USD'))await (fxv||getFx());
+  if(!fxv)await getFx();
   if(ok&&!fail)D.lastDay=today();
  }catch(e){fail++;log('錯誤：'+(e.message||e))}
  busy=false;
@@ -249,6 +271,60 @@ async function updatePrices(){
  renderInv();$('fx').value=Math.round(D.fx*100)/100;refresh();
 }
 
+const Q={};
+const MK=[['加權指數','tw','t00',''],['台指期','fut',0,''],['台指期盤後','fut',1,''],['台指選擇權 VIX','vix',0,''],['NASDAQ','y','^IXIC',''],['S&P 500','y','^GSPC',''],['費城半導體','y','^SOX',''],['布蘭特原油','y','BZ=F','US$ '],['黃金','y','GC=F','US$ '],['比特幣','y','BTC-USD','US$ ']];
+const mkKey=m=>m[1]==='tw'?'t00':m[1]==='fut'?'f'+m[2]:m[1]==='vix'?'vix':m[2];
+const num=x=>{const v=parseFloat(String(x==null?'':x).replace(/,/g,''));return isFinite(v)?v:null};
+const mkQ=(p,prev,o,h,l,t,name)=>({p,chg:prev>0?p-prev:null,pct:prev>0?(p-prev)/prev*100:null,o:o>0?o:null,h:h>0?h:null,l:l>0?l:null,t:t||'',name:name||''});
+async function qYahoo(sym){
+ const j=await getJ('https://query1.finance.yahoo.com/v8/finance/chart/'+encodeURIComponent(sym)+'?interval=1d&range=1d',true);
+ const r=j&&j.chart&&j.chart.result&&j.chart.result[0];if(!r)return null;
+ const m=r.meta||{},q=(r.indicators&&r.indicators.quote&&r.indicators.quote[0])||{},p=m.regularMarketPrice;
+ if(!(p>0))return null;
+ const t=m.regularMarketTime?new Date(m.regularMarketTime*1000).toLocaleTimeString('zh-TW',{hour12:false}):'';
+ return mkQ(p,m.chartPreviousClose||m.previousClose,q.open&&q.open[0],m.regularMarketDayHigh,m.regularMarketDayLow,t,m.shortName||m.symbol)}
+async function qTW(ids){
+ const j=await getJ('https://mis.twse.com.tw/stock/api/getStockInfo.jsp?json=1&delay=0&_='+Date.now()+'&ex_ch='+ids.join('|'),true);
+ const out={};((j&&j.msgArray)||[]).forEach(r=>{if(!r.c)return;
+  const y=num(r.y);let p=num(r.z);if(!(p>0))p=num(String(r.b||'').split('_')[0])||num(String(r.a||'').split('_')[0])||y;
+  if(p>0)out[r.c]=mkQ(p,y,num(r.o),num(r.h),num(r.l),r.t,r.n)});
+ return out}
+async function qFut(mt){
+ const body=JSON.stringify({MarketType:String(mt),SymbolType:'F',KindID:'1',CID:'TXF',ExpireMonth:'',RowSize:'全部',PageNo:'',SortColumn:'',AscDesc:'A'});
+ const j=await getJ('https://mis.taifex.com.tw/futures/api/getQuoteList',false,{method:'POST',body,headers:{'Content-Type':'application/json'}});
+ const L=(j&&j.RtData&&j.RtData.QuoteList)||[];
+ const r=L.find(x=>/^TXF/.test(x.SymbolID||'')&&!(x.SymbolID||'').includes('/')&&num(x.CLastPrice)>0);
+ if(!r)return null;
+ const t=String(r.CTime||'').replace(/^(\d\d)(\d\d)(\d\d)$/,'$1:$2:$3');
+ return mkQ(num(r.CLastPrice),num(r.CRefPrice),num(r.COpenPrice),num(r.CHighPrice),num(r.CLowPrice),t,r.DispCName)}
+async function qVix(){
+ const t=await getText('https://info512.taifex.com.tw/Future/VIXQuote_Norl.aspx',true);if(!t)return null;
+ const x=t.replace(/<[^>]*>/g,' ').replace(/&nbsp;/g,' ').replace(/\s+/g,' ');
+ const m=x.match(/(\d+\.\d+) (\d+\.\d+) (\d+\.\d+) (\d+\.\d+) (\d+\.\d+) (\d\d:\d\d:\d\d)/);
+ return m?mkQ(+m[1],+m[5],+m[2],+m[3],+m[4],m[6],'VIX'):null}
+let mbusy=false;
+async function refreshMarket(){
+ if(mbusy)return;mbusy=true;$('mkst').textContent='更新行情中…';$('mklog').textContent='';
+ const safe=async f=>{try{return await f()}catch(e){log('錯誤：'+(e.message||e));return null}};
+ const W=D.watch.map(w=>w.sym.trim().toUpperCase()).filter(Boolean),TW=W.filter(c=>/^\d{4,6}[A-Z]?$/.test(c));
+ await Promise.all([
+  safe(async()=>{const m=await qTW(['tse_t00.tw',...TW.flatMap(c=>['tse_'+c+'.tw','otc_'+c+'.tw'])]);
+   Q.t00=m.t00||await qYahoo('^TWII');
+   for(const c of TW)Q[c]=m[c]||await qYahoo(c+'.TW')||await qYahoo(c+'.TWO')}),
+  safe(async()=>{Q.f0=await qFut(0)}),safe(async()=>{Q.f1=await qFut(1)}),safe(async()=>{Q.vix=await qVix()}),
+  ...MK.filter(m=>m[1]==='y').map(m=>safe(async()=>{Q[m[2]]=await qYahoo(m[2])})),
+  ...W.filter(c=>!TW.includes(c)).map(c=>safe(async()=>{Q[c]=await qYahoo(c)}))]);
+ mbusy=false;$('mkst').textContent='更新於 '+new Date().toLocaleTimeString('zh-TW',{hour:'2-digit',minute:'2-digit',second:'2-digit'});
+ renderMarket();
+}
+const fn=(n,d=2)=>n==null?'—':n.toLocaleString('zh-TW',{maximumFractionDigits:d});
+const cls=n=>n>0?'up':n<0?'dn':'';
+const chgTxt=q=>q.chg==null?'':`<span class="${cls(q.chg)}">${q.chg>0?'▲':q.chg<0?'▼':''} ${fn(Math.abs(q.chg))}（${q.pct>0?'+':''}${q.pct.toFixed(2)}%）</span>`;
+function renderMarket(){
+ $('mk-tiles').innerHTML=MK.map(m=>{const k=mkKey(m),q=Q[k];return `<div class="tile"><small>${m[0]}</small>`+(q?`<b class="${cls(q.chg)}">${m[3]}${fn(q.p)}</b><div>${chgTxt(q)}</div><small>開 ${fn(q.o)}　高 ${fn(q.h)}　低 ${fn(q.l)}${q.t?'　'+q.t:''}</small>`:`<b>—</b><small>${k in Q?'未取得':'尚未更新'}</small>`)+'</div>'}).join('');
+ $('mk-watch').innerHTML=D.watch.map((w,i)=>{const k=w.sym.trim().toUpperCase(),q=Q[k];return `<div class="row"><div style="flex:1 1 200px;display:flex;justify-content:space-between;gap:8px;align-items:baseline"><span><b>${esc(q&&q.name||w.sym)}</b> <small style="color:var(--mute)">${esc(w.sym)}</small></span><b class="${q?cls(q.chg):''}" style="font-size:20px">${q?fn(q.p):'—'}</b></div><button class="x" data-wdel="${i}" aria-label="移除">✕</button><div class="res">${q?`${chgTxt(q)}　<small>開盤 ${fn(q.o)}　最高 ${fn(q.h)}　最低 ${fn(q.l)}${q.t?'　'+q.t:''}</small>`:`<small>${k in Q?'未取得（代號錯誤或來源失敗）':'尚未更新'}</small>`}</div></div>`}).join('');
+}
+function addWatch(){const v=$('wIn').value.trim().toUpperCase();if(!v)return;if(!D.watch.some(w=>w.sym.trim().toUpperCase()===v))D.watch.push({sym:v});$('wIn').value='';save();renderMarket();refreshMarket()}
 function renderInv(){
  $('l-inv').innerHTML=D.inv.map((h,i)=>{const c=h.t==='c',n=`step="any" type="number" inputmode="decimal" min="0"`;return `<div class="row" data-k="inv" data-i="${i}">
  <label class="f" style="flex:1 1 90px">類型<select data-f="t"><option value="s"${c?'':' selected'}>股票</option><option value="c"${c?' selected':''}>虛擬貨幣</option></select></label>
@@ -343,7 +419,10 @@ document.addEventListener('click',e=>{
  if(add){D[add].push({n:'',a:0,...SCH[add].d});renderList(add);refresh();}
  else if(t.hasAttribute('data-del')){const r=t.closest('.row');D[r.dataset.k].splice(r.dataset.i,1);renderList(r.dataset.k);refresh();}
  else if(tab){document.querySelectorAll('nav button').forEach(b=>b.setAttribute('aria-selected',b===t));
-  document.querySelectorAll('section').forEach(s=>s.classList.toggle('on',s.id==='p-'+tab));scrollTo(0,0);}
+  document.querySelectorAll('section').forEach(s=>s.classList.toggle('on',s.id==='p-'+tab));scrollTo(0,0);curTab=tab;if(tab==='mk')refreshMarket();}
+ else if(t.id==='mkr')refreshMarket();
+ else if(t.id==='wadd')addWatch();
+ else if(t.hasAttribute('data-wdel')){D.watch.splice(+t.dataset.wdel,1);save();renderMarket();}
  else if(t.id==='upd')updatePrices();
  else if(t.id==='byAct'){const mo=r=>r.f==='y'?r.a/12:r.a,tot=D.exp.reduce((s,r)=>s+mo(r),0),inc=D.inc.reduce((s,r)=>s+mo(r),0);
   if(!tot||!inc)return;CATS.forEach(c=>D.alloc[c]=Math.round(D.exp.filter(r=>r.c===c).reduce((s,r)=>s+mo(r),0)/inc*100));
@@ -357,6 +436,9 @@ const due=()=>D.inv.length&&D.lastDay!==today();
 if(due())updatePrices();
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&due())updatePrices()});
 setInterval(()=>{if(due())updatePrices()},36e5);
+document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.id==='wIn')addWatch()});
+setInterval(()=>{if(curTab==='mk'&&!document.hidden)refreshMarket()},30000);
+renderMarket();
 </script>
 </body>
 </html>
