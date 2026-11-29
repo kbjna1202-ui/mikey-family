@@ -87,6 +87,14 @@ summary{font:400 18px var(--px);cursor:pointer;margin:18px 0 0}
 .legend i{display:inline-block;width:10px;height:10px;margin-right:5px;border-radius:2px}
 .h3x{font:400 18px var(--px);margin:20px 0 8px}
 svg text{fill:var(--mute);font-size:15px}
+.cal{display:grid;grid-template-columns:repeat(7,1fr);gap:3px}
+.cw{text-align:center;font-size:12px;color:var(--mute)}
+.cd{min-height:54px;border:1px solid var(--line);border-radius:3px;padding:2px 3px;font-size:11px;display:flex;flex-direction:column;justify-content:space-between;overflow:hidden}
+.cd span{color:var(--mute)}
+.cd b{font-weight:500;font-size:11px;text-align:right}
+.cd.e{border:0}
+.cd.g{background:rgba(255,122,107,.2)}.cd.l{background:rgba(88,214,141,.2)}
+.calnav{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:12px}
 @media(max-width:520px){.cols{grid-template-columns:1fr}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
@@ -101,6 +109,7 @@ svg text{fill:var(--mute);font-size:15px}
   <button role="tab" data-tab="alc" aria-selected="false">配置</button>
   <button role="tab" data-tab="inv" aria-selected="false">投資</button>
   <button role="tab" data-tab="an" aria-selected="false">持股分析</button>
+  <button role="tab" data-tab="cal" aria-selected="false">損益日曆</button>
   <button role="tab" data-tab="mk" aria-selected="false">行情</button>
   <button role="tab" data-tab="bs" aria-selected="false">資產負債表</button>
   <button role="tab" data-tab="tr" aria-selected="false">趨勢</button>
@@ -172,6 +181,12 @@ svg text{fill:var(--mute);font-size:15px}
  <h2>持股分析</h2>
  <p class="hint">依照「投資」分頁的持股，自動整理類別占比、各持股占比、損益排行與集中度觀察。</p>
  <div id="an-out"></div>
+</section>
+
+<section id="p-cal">
+ <h2>投資損益日曆</h2>
+ <p class="hint">每一天的投資損益，股票和加密貨幣分開計算。紅色代表賺、綠色代表賠。沒有打開網站的日子沒有紀錄，損益會併入下一次有紀錄的那天。</p>
+ <div id="cal-out"></div>
 </section>
 
 <section id="p-tr">
@@ -340,10 +355,10 @@ function renderAnalysis(S){
  if(R.length<3)tips.push(`目前只有 ${R.length} 檔持股，分散程度有限。`);
  if(!tips.length)tips.push('目前沒有明顯過度集中的情況。');
  const best=byPl[0],worst=byPl[byPl.length-1];
+ const pieItems=(()=>{const a=byMv.slice(0,8).map((r,i)=>[r.name,r.mv,PAL[i]]),rest=byMv.slice(8).reduce((s,r)=>s+r.mv,0);if(rest>0)a.push(['其他',rest,'#6b7699']);return a})();
  el.innerHTML=`<div class="tiles">${tileH('持股檔數',R.length+' 檔')}${tileH('賺錢的持股',win+' / '+R.length)}${tileH('最大持股',esc(top.name),'',tp.toFixed(1)+'%')}${tileH('損益最高',esc(best.name),cls(best.pl),sgn(best.pl))}${tileH('損益最低',esc(worst.name),cls(worst.pl),sgn(worst.pl))}</div>
- <div class="h3x">資產類別占比</div><div class="bar2">${gk.map(k=>`<i style="width:${g[k]/T*100}%;background:${GC[k]||'#888'}"></i>`).join('')}</div>
- <div class="legend" style="margin-bottom:6px">${gk.map(k=>`<span><i style="background:${GC[k]||'#888'}"></i>${k} ${(g[k]/T*100).toFixed(1)}%（${fmt(g[k])}）</span>`).join('')}</div>
- <div class="h3x">持股明細</div><div style="overflow-x:auto"><table class="tbl"><tr><th>持股</th><th>類別</th><th>市值</th><th>占比</th><th>損益</th><th>報酬率</th></tr>${byMv.map(r=>`<tr><td>${esc(r.name)}<br><small style="color:var(--mute)">${esc(r.h.sym)}</small></td><td>${r.grp}</td><td>${fmt(r.mv)}</td><td>${(r.mv/T*100).toFixed(1)}%</td><td class="${cls(r.pl)}">${sgn(r.pl)}</td><td class="${cls(r.pl)}">${r.cost>0?(r.pl>0?'+':'')+(r.pl/r.cost*100).toFixed(1)+'%':'—'}</td></tr>`).join('')}</table></div>
+ <div class="h3x">占比圓餅圖</div><div class="cols">${pieBox('資產類別',gk.map(k=>[k,g[k],GC[k]||'#888']))}${pieBox('各持股',pieItems)}</div>
+  <div class="h3x">持股明細</div><div style="overflow-x:auto"><table class="tbl"><tr><th>持股</th><th>類別</th><th>市值</th><th>占比</th><th>損益</th><th>報酬率</th></tr>${byMv.map(r=>`<tr><td>${esc(r.name)}<br><small style="color:var(--mute)">${esc(r.h.sym)}</small></td><td>${r.grp}</td><td>${fmt(r.mv)}</td><td>${(r.mv/T*100).toFixed(1)}%</td><td class="${cls(r.pl)}">${sgn(r.pl)}</td><td class="${cls(r.pl)}">${r.cost>0?(r.pl>0?'+':'')+(r.pl/r.cost*100).toFixed(1)+'%':'—'}</td></tr>`).join('')}</table></div>
  <div class="h3x">觀察</div><ul style="margin:0 0 8px;padding-left:20px">${tips.map(t=>`<li>${t}</li>`).join('')}</ul>
  <p class="hint">以上是依你輸入的數字自動整理，僅供記帳參考，不構成投資建議。紅色代表賺、綠色代表賠。</p>`;
 }
@@ -380,6 +395,38 @@ function renderTrend(){
  <div style="overflow-x:auto;margin-top:12px"><table class="tbl"><tr><th>${trMode==='d'?'日期':trMode==='m'?'月份':'年度'}</th><th>當期損益</th><th>累積損益</th></tr>${rows.map(r=>`<tr><td>${r.k}</td><td class="${cls(r.v)}">${sgn(r.v)}</td><td class="${cls(r.pl)}">${sgn(r.pl)}</td></tr>`).join('')}</table></div>
  <p class="hint" style="margin-top:10px">損益是持股市值減成本的變化（未實現損益），沒有打開網站的日子會合併到下一次紀錄。紅色代表賺、綠色代表賠。</p>`;
 }
+const PAL=['#6cc6ff','#ffc933','#c792ea','#58d68d','#ff9f6b','#ff7a9c','#4dd0c8','#a3b4ff'];
+function pieSVG(items){
+ const T=items.reduce((s,i)=>s+i[1],0);
+ if(!items.length||T<=0)return '<p class="hint">尚無市值資料，請先更新價格。</p>';
+ const cx=100,cy=100,r=92,ri=54,pt=(a,q)=>(cx+q*Math.cos(a)).toFixed(2)+','+(cy+q*Math.sin(a)).toFixed(2);
+ let a0=-Math.PI/2,out='';
+ if(items.length===1)out=`<circle cx="100" cy="100" r="73" fill="none" stroke-width="38" style="stroke:${items[0][2]}"><title>${esc(items[0][0])} 100%</title></circle>`;
+ else items.forEach(([l,v,c])=>{const a1=a0+v/T*2*Math.PI,lg=a1-a0>Math.PI?1:0;
+  out+=`<path d="M${pt(a0,r)} A${r},${r} 0 ${lg} 1 ${pt(a1,r)} L${pt(a1,ri)} A${ri},${ri} 0 ${lg} 0 ${pt(a0,ri)} Z" style="fill:${c};stroke:var(--panel)" stroke-width="2"><title>${esc(l)} ${(v/T*100).toFixed(1)}%</title></path>`;a0=a1});
+ return `<svg viewBox="0 0 200 200" width="100%" style="max-width:230px" role="img" aria-label="圓餅圖">${out}</svg>`}
+function pieBox(title,items){
+ items=items.filter(i=>i[1]>0);const T=items.reduce((s,i)=>s+i[1],0)||1;
+ return `<div class="box" style="text-align:center"><h3>${title}</h3>${pieSVG(items)}<div class="legend" style="justify-content:center">${items.map(([l,v,c])=>`<span><i style="background:${c}"></i>${esc(l)} ${(v/T*100).toFixed(1)}%</span>`).join('')}</div></div>`}
+let calM=today().slice(0,7);
+const cs=v=>v===0?'0':(v>0?'+':'-')+(Math.abs(v)>=1e4?(Math.abs(v)/1e4).toFixed(1)+'萬':Math.round(Math.abs(v)).toLocaleString());
+function dayPL(field,dfield){
+ const ds=Object.keys(D.hist).sort().filter(d=>D.hist[d][field]!=null),out={};let prev=0;
+ ds.forEach((d,i)=>{const h=D.hist[d];if(i===0)prev=h[field]-(h[dfield]||0);out[d]=h[field]-prev;prev=h[field]});
+ return out}
+function calHTML(title,field,dfield){
+ const v=dayPL(field,dfield),[Y,M]=calM.split('-').map(Number),first=new Date(Y,M-1,1).getDay(),dim=new Date(Y,M,0).getDate();
+ let total=0,cells='',n=0;
+ for(let i=0;i<first;i++)cells+='<div class="cd e"></div>';
+ for(let d=1;d<=dim;d++){const x=v[calM+'-'+String(d).padStart(2,'0')];if(x!=null){total+=x;n++}
+  cells+=`<div class="cd${x==null||x===0?'':x>0?' g':' l'}"><span>${d}</span>${x==null?'':`<b class="${cls(x)}">${cs(x)}</b>`}</div>`}
+ return `<div class="box" style="margin-bottom:14px"><div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px;flex-wrap:wrap;margin-bottom:8px"><b style="font:400 18px var(--px)">${title}</b><span>本月 <b class="${cls(total)}">${sgn(total)}</b> <small style="color:var(--mute)">（${n} 天有紀錄）</small></span></div>
+ <div class="cal">${['日','一','二','三','四','五','六'].map(w=>`<div class="cw">${w}</div>`).join('')}${cells}</div></div>`}
+function renderCal(){
+ const [Y,M]=calM.split('-');
+ $('cal-out').innerHTML=`<div class="calnav"><button class="btn alt" data-cal="-1" style="padding:4px 14px" aria-label="上個月">◀</button><b style="font:400 20px var(--px)">${Y} 年 ${+M} 月</b><span><button class="btn alt" data-cal="0" style="padding:4px 12px;font-size:14px">本月</button> <button class="btn alt" data-cal="1" style="padding:4px 14px" aria-label="下個月">▶</button></span></div>
+ ${calHTML('股票','spl','ds')}${calHTML('加密貨幣','cpl','dc')}
+ <p class="hint">股票與加密貨幣分開記錄，是從更新這一版開始；更早的紀錄沒有分開，所以日曆上是空白。</p>`}
 function renderInv(){
  $('l-inv').innerHTML=D.inv.map((h,i)=>{const c=h.t==='c',n=`step="any" type="number" inputmode="decimal" min="0"`;return `<div class="row" data-k="inv" data-i="${i}">
  <label class="f" style="flex:1 1 90px">類型<select data-f="t"><option value="s"${c?'':' selected'}>股票</option><option value="c"${c?' selected':''}>虛擬貨幣</option></select></label>
@@ -434,8 +481,9 @@ function refresh(){
  <div class="box"><h3>負債與淨值</h3>${ln('流動負債',fmt(cl),'t')}${items(L,'c')}${ln('非流動負債',fmt(nl),'t')}${items(L,'n')}${ln('負債總額',fmt(TL),'t')}${ln('淨值（權益）',fmt(EQ),'t')}</div></div>
  <div class="ratio"><div class="box"><b>負債比率</b>（總負債 ÷ 總資產）<br><span class="badge ${drB[1]}">${drB[2]}</span> <b style="font-size:20px">${drB[0]}</b></div>
  <div class="box"><b>流動比率</b>（流動資產 ÷ 流動負債）<br><span class="badge ${crB[1]}">${crB[2]}</span> <b style="font-size:20px">${crB[0]}</b></div></div>`;
- if(TA||TL||imv)D.hist[today()]={ta:TA,tl:TL,eq:EQ,mv:imv,cost:icost,pl:imv-icost,d:ST.today};
- renderAnalysis(ST);renderTrend();save();
+ if(TA||TL||imv){const sp=ST.rows.reduce((a,r)=>a+(r.h.t==='s'?r.pl:0),0),cp=ST.rows.reduce((a,r)=>a+(r.h.t==='c'?r.pl:0),0),sd=ST.rows.reduce((a,r)=>a+(r.h.t==='s'?r.today:0),0),cd=ST.rows.reduce((a,r)=>a+(r.h.t==='c'?r.today:0),0);
+  D.hist[today()]={ta:TA,tl:TL,eq:EQ,mv:imv,cost:icost,pl:imv-icost,d:ST.today,spl:sp,cpl:cp,ds:sd,dc:cd}}
+ renderAnalysis(ST);renderTrend();renderCal();save();
 }
 
 document.addEventListener('input',e=>{
@@ -456,6 +504,7 @@ document.addEventListener('click',e=>{
  else if(t.hasAttribute('data-del')){const r=t.closest('.row');D[r.dataset.k].splice(r.dataset.i,1);renderList(r.dataset.k);refresh();}
  else if(tab){document.querySelectorAll('nav button').forEach(b=>b.setAttribute('aria-selected',b===t));
   document.querySelectorAll('section').forEach(s=>s.classList.toggle('on',s.id==='p-'+tab));scrollTo(0,0);curTab=tab;if(tab==='mk')refreshMarket();}
+ else if(t.dataset.cal!==undefined){const k=+t.dataset.cal;if(k===0)calM=today().slice(0,7);else{const [y,m]=calM.split('-').map(Number),d=new Date(y,m-1+k,1);calM=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')}renderCal()}
  else if(t.dataset.trm){trMode=t.dataset.trm;renderTrend()}
  else if(t.id==='mkr')refreshMarket();
  else if(t.id==='wadd')addWatch();
