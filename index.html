@@ -134,9 +134,8 @@ summary{font:400 18px var(--px);cursor:pointer;margin:18px 0 0}
 
 <section id="p-mk">
  <h2>行情</h2>
- <p class="hint">市場指數與自選股的現價、漲跌、漲幅、開盤價。停在這個分頁時每 30 秒自動更新。紅漲綠跌。台指期與台股即時報價需要先在「投資」分頁填好價格轉接網址。</p>
+ <p class="hint">市場指數與自選股的現價、漲跌、漲幅、開盤價。停在這個分頁時每 30 秒自動更新。紅漲綠跌。台股與台指期報價需要先在「投資」分頁填好價格轉接網址。</p>
  <div class="goal"><button class="btn alt" id="mkr">立即更新</button><span class="hint" id="mkst" style="margin:0"></span></div>
- <label class="f" style="margin:0 0 12px"><span>期交所專用轉接網址（選填：台指期抓不到時才需要）</span><input id="px2" placeholder="https://xxxx.deno.dev"></label>
  <div class="tiles" id="mk-tiles"></div>
  <h3 style="font:400 18px var(--px);margin:22px 0 8px">自選股（不用持有也能看）</h3>
  <div id="mk-watch"></div>
@@ -297,7 +296,7 @@ async function qFut(mt){
  const body=JSON.stringify({MarketType:String(mt),SymbolType:'F',KindID:'1',CID:'TXF',ExpireMonth:'',RowSize:'全部',PageNo:'',SortColumn:'',AscDesc:'A'});
  const j=await getJ('https://mis.taifex.com.tw/futures/api/getQuoteList',false,{method:'POST',body,headers:{'Content-Type':'application/json'}});
  const L=(j&&j.RtData&&j.RtData.QuoteList)||[];
- const r=L.find(x=>/^TXF/.test(x.SymbolID||'')&&!(x.SymbolID||'').includes('/')&&num(x.CLastPrice)>0);
+ const r=L.find(x=>/^TXF[A-L]\d(-[FM])?$/.test(x.SymbolID||'')&&num(x.CLastPrice)>0);
  if(!r)return null;
  const t=String(r.CTime||'').replace(/^(\d\d)(\d\d)(\d\d)$/,'$1:$2:$3');
  return mkQ(num(r.CLastPrice),num(r.CRefPrice),num(r.COpenPrice),num(r.CHighPrice),num(r.CLowPrice),t,r.DispCName)}
@@ -404,7 +403,6 @@ function refresh(){
 document.addEventListener('input',e=>{
  const r=e.target.closest('.row');
  if(r){const f=e.target.dataset.f,it=D[r.dataset.k][r.dataset.i];it[f]=NUM.includes(f)?Math.max(0,+e.target.value||0):e.target.value;refresh();return}
- if(e.target.id==='px2'){D.proxy2=e.target.value.trim();save();return}
  if(e.target.id==='px'){D.proxy=e.target.value.trim();save();return}
  if(e.target.id==='fx'){D.fx=+e.target.value>0?+e.target.value:32;refresh();return}
  if(e.target.id==='goal'){D.goal=Math.max(0,+e.target.value||0);refresh();return}
@@ -430,7 +428,7 @@ document.addEventListener('click',e=>{
  else if(t.id==='reset'&&confirm('確定要清除全部資料嗎？')){D=def();$('goal').value='';['inc','exp','ast','lia','inv'].forEach(renderList);renderAlloc();lastLv=null;refresh();}
 });
 ['inc','exp','ast','lia','inv'].forEach(renderList);renderAlloc();
-if(D.goal)$('goal').value=D.goal;$('fx').value=Math.round(D.fx*100)/100;$('px').value=D.proxy;$('px2').value=D.proxy2;
+if(D.goal)$('goal').value=D.goal;$('fx').value=Math.round(D.fx*100)/100;$('px').value=D.proxy;
 refresh();
 const due=()=>D.inv.length&&D.lastDay!==today();
 if(due())updatePrices();
