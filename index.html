@@ -75,6 +75,18 @@ summary{font:400 18px var(--px);cursor:pointer;margin:18px 0 0}
 .tile b{font:400 22px var(--px)}
 .tile small{color:var(--mute);font-size:12px}
 .up{color:var(--coral)}.dn{color:var(--grass)}
+.tile b{font-size:20px;overflow-wrap:anywhere}
+.bar2{height:16px;border-radius:3px;overflow:hidden;display:flex;background:#0b1222;border:2px solid var(--line)}
+.bar2 i{display:block;height:100%}
+.tbl{width:100%;border-collapse:collapse;font-size:14px}
+.tbl th,.tbl td{padding:6px 8px;border-bottom:1px dashed var(--line);text-align:right;white-space:nowrap}
+.tbl th{color:var(--mute);font-weight:500}
+.tbl th:first-child,.tbl td:first-child{text-align:left}
+.seg{display:flex;gap:6px;margin:0 0 12px}
+.legend{display:flex;gap:6px 16px;flex-wrap:wrap;font-size:13px;margin-top:6px}
+.legend i{display:inline-block;width:10px;height:10px;margin-right:5px;border-radius:2px}
+.h3x{font:400 18px var(--px);margin:20px 0 8px}
+svg text{fill:var(--mute);font-size:15px}
 @media(max-width:520px){.cols{grid-template-columns:1fr}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
@@ -83,15 +95,15 @@ summary{font:400 18px var(--px);cursor:pointer;margin:18px 0 0}
 <div class="wrap">
 <header>
  <h1>米淇家庭資產負債表</h1>
- <div class="hud"><span class="lv" id="hLv">LV1</span><div class="bar" aria-label="經驗條"><i id="hBar"></i></div><span class="xpt" id="hPct">0%</span></div>
  <nav role="tablist">
   <button role="tab" data-tab="inc" aria-selected="true">金流</button>
   <button role="tab" data-tab="exp" aria-selected="false">支出</button>
   <button role="tab" data-tab="alc" aria-selected="false">配置</button>
   <button role="tab" data-tab="inv" aria-selected="false">投資</button>
+  <button role="tab" data-tab="an" aria-selected="false">持股分析</button>
   <button role="tab" data-tab="mk" aria-selected="false">行情</button>
   <button role="tab" data-tab="bs" aria-selected="false">資產負債表</button>
-  <button role="tab" data-tab="game" aria-selected="false">闖關</button>
+  <button role="tab" data-tab="tr" aria-selected="false">趨勢</button>
  </nav>
 </header>
 
@@ -122,9 +134,9 @@ summary{font:400 18px var(--px);cursor:pointer;margin:18px 0 0}
 <section id="p-inv">
  <h2>投資</h2>
  <p class="hint">股票輸入股數，虛擬貨幣輸入持有數量，再填當初的購買總金額（NT$）。台股輸入代號即可（2330、0050），美股輸入英文代號（AAPL），虛擬貨幣輸入 BTC、ETH 等。每天第一次打開網站會自動更新價格，現價也能手動修改。</p>
+ <div class="tiles" id="inv-sum" style="margin:0 0 14px"></div>
  <div id="l-inv"></div>
  <button class="btn" data-add="inv">＋ 新增投資</button>
- <div class="sum"><div><b id="s-ic">0</b><span>總成本</span></div><div><b id="s-imv">0</b><span>總市值</span></div><div><b id="s-ipl">0</b><span>總損益</span></div></div>
  <div class="goal"><button class="btn alt" id="upd">立即更新價格</button><label>美元匯率 <input id="fx" type="number" inputmode="decimal" step="any" style="width:90px"></label></div>
  <label class="f" style="margin:8px 0"><span>價格轉接網址（選填，直接抓不到時才需要）</span><input id="px" placeholder="https://xxxx.workers.dev"></label>
  <p class="hint" id="updst"></p>
@@ -155,18 +167,21 @@ summary{font:400 18px var(--px);cursor:pointer;margin:18px 0 0}
  <div id="bs-out"></div>
 </section>
 
-<section id="p-game">
- <h2>資產闖關</h2>
- <p class="hint">你的淨值就是經驗值。系統會自動訂下一關的目標，也可以自己設定。</p>
- <div class="goal"><label for="goal">自訂目標淨值</label><input id="goal" type="number" inputmode="decimal" min="0" placeholder="留空＝自動"></div>
- <div id="g-out"></div>
- <details open><summary id="g-lvs"></summary><div class="stage sm" id="g-lv"></div></details>
- <details><summary id="g-acs"></summary><div class="stage sm" id="g-ac"></div></details>
+
+<section id="p-an">
+ <h2>持股分析</h2>
+ <p class="hint">依照「投資」分頁的持股，自動整理類別占比、各持股占比、損益排行與集中度觀察。</p>
+ <div id="an-out"></div>
+</section>
+
+<section id="p-tr">
+ <h2>趨勢</h2>
+ <p class="hint">每次打開網站，會自動記下當天的淨值、總資產、投資市值與投資損益，累積後就能看到日、月、年的變化。紀錄從你開始使用這一版的那天算起，只存在這個瀏覽器裡。</p>
+ <div id="tr-out"></div>
 </section>
 
 <footer>資料只存在這支手機或這台電腦的瀏覽器裡，不會上傳，也不需要個人資料。本站為記帳與學習用途，不構成投資建議。<br><button class="btn alt" id="reset" style="font-size:13px;padding:4px 10px;margin-top:8px">清除全部資料</button></footer>
 </div>
-<div id="toast" role="status"></div>
 
 <script>
 const $=id=>document.getElementById(id);
@@ -175,45 +190,22 @@ const FQ=[['m','每月'],['y','每年']],TY=[['c','流動'],['n','非流動']];
 const SCH={inc:{x:[['f',FQ]],ph:'收入項目',d:{f:'m'}},exp:{x:[['c',CATS.map(c=>[c,c])],['f',FQ]],ph:'支出項目',d:{f:'m',c:'生活開銷'}},inv:{x:[],d:{t:'s',sym:'',q:0,cost:0,p:0}},ast:{x:[['t',TY]],ph:'資產項目',d:{t:'c'}},lia:{x:[['t',TY]],ph:'負債項目',d:{t:'c'}}};
 const def=()=>({inc:[{n:'薪資',a:0,f:'m'},{n:'獎金',a:0,f:'m'},{n:'年終獎金',a:0,f:'y'},{n:'額外收入',a:0,f:'m'}],
 exp:[{n:'房租／管理費',a:0,f:'m',c:'固定支出'},{n:'餐費與日常',a:0,f:'m',c:'生活開銷'},{n:'定期定額投資',a:0,f:'m',c:'投資'},{n:'娛樂',a:0,f:'m',c:'娛樂'}],
-ast:[{n:'現金與活存',a:0,t:'c'},{n:'不動產',a:0,t:'n'}],inv:[],fx:32,lastDay:'',watch:[{sym:'2330'},{sym:'NVDA'}],
+ast:[{n:'現金與活存',a:0,t:'c'},{n:'不動產',a:0,t:'n'}],inv:[],fx:32,lastDay:'',watch:[{sym:'2330'},{sym:'NVDA'}],hist:{},
 lia:[{n:'信用卡',a:0,t:'c'},{n:'房貸',a:0,t:'n'}],
 alloc:{生活開銷:40,固定支出:25,投資:20,娛樂:5,其他:0},goal:0});
 let D;try{D=JSON.parse(localStorage.getItem('mq-family-v1'))}catch(e){}
-D=D||def();D.inv=D.inv||[];D.fx=D.fx||32;D.lastDay=D.lastDay||'';D.proxy=D.proxy||'';D.proxy2=D.proxy2||'';D.watch=D.watch||[{sym:'2330'},{sym:'NVDA'}];
+D=D||def();D.inv=D.inv||[];D.fx=D.fx||32;D.lastDay=D.lastDay||'';D.proxy=D.proxy||'';D.proxy2=D.proxy2||'';D.watch=D.watch||[{sym:'2330'},{sym:'NVDA'}];D.hist=D.hist||{};
 const save=()=>{try{localStorage.setItem('mq-family-v1',JSON.stringify(D))}catch(e){}};
 const fmt=n=>(n<0?'-':'')+'NT$ '+Math.round(Math.abs(n)).toLocaleString('zh-TW');
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 
 const NUM=['a','q','cost','p'];
-const RANKS=[['🥚','見習存錢員'],['🪙','銅幣收集者'],['🛡️','儲蓄騎士'],['🗡️','理財劍士'],['🔮','資產法師'],['🏹','穩健射手'],['🏰','城堡領主'],['👑','財富勇者'],['🐉','巨龍獵人'],['🌟','傳奇王者']];
-const TH=Array.from({length:100},(_,i)=>i===0?0:i===99?1e8:+(1e4*Math.pow(1e4,(i-1)/98)).toPrecision(2));
-const lvName=i=>RANKS[Math.floor(i/10)][1]+' 第'+(i%10+1)+'階';
-const lvIcon=i=>RANKS[Math.floor(i/10)][0];
 const short=n=>n>=1e8?+(n/1e8).toFixed(2)+' 億':n>=1e4?+(n/1e4).toFixed(1)+' 萬':n.toLocaleString();
 const today=()=>new Date().toLocaleDateString('sv');
 const CG={BTC:'bitcoin',ETH:'ethereum',SOL:'solana',BNB:'binancecoin',XRP:'ripple',DOGE:'dogecoin',ADA:'cardano',USDT:'tether',USDC:'usd-coin',TRX:'tron',DOT:'polkadot',AVAX:'avalanche-2',LINK:'chainlink',LTC:'litecoin',MATIC:'matic-network'};
 const cgId=s=>CG[s.trim().toUpperCase()]||s.trim().toLowerCase();
 const isTW=h=>/^\d/.test(h.sym.trim())||/\.TWO?$/i.test(h.sym.trim());
 const curOf=h=>h.t==='c'||isTW(h)?'TWD':'USD';
-const ACH=(()=>{const a=[],add=(i,n,f)=>a.push([i,n,f]);
- [1e4,5e4,1e5,2e5,3e5,5e5,8e5,1e6,1.5e6,2e6,3e6,5e6,1e7,3e7,1e8].forEach(v=>add('💎','淨值達 '+short(v),x=>x.EQ>=v));
- [5,10,15,20,25,30,35,40,50,60].forEach(v=>add('🧱','儲蓄率 '+v+'%',x=>x.inc>0&&x.rate*100>=v));
- [90,80,70,60,50,40,30,20,10].forEach(v=>add('🛟','負債比低於 '+v+'%',x=>x.TA>0&&x.dr*100<v));
- add('🕊️','零負債',x=>x.TA>0&&x.TL===0);
- [1,1.5,2,3,5].forEach(v=>add('💧','流動比 '+v+' 以上',x=>x.ca>0&&(x.cl===0||x.ca/x.cl>=v)));
- [1e3,5e3,1e4,2e4,3e4,5e4,8e4,1e5,2e5,5e5].forEach(v=>add('💰','月結餘 '+short(v),x=>x.sur>=v));
- [1e4,2e4,3e4,5e4,8e4,1e5,1.5e5,2e5,3e5,5e5].forEach(v=>add('💼','月收入 '+short(v),x=>x.inc>=v));
- [5e4,1e5,3e5,5e5,1e6,2e6,5e6,1e7,3e7,1e8].forEach(v=>add('🏦','總資產 '+short(v),x=>x.TA>=v));
- [1e4,5e4,1e5,3e5,5e5,1e6,3e6,5e6,1e7,3e7].forEach(v=>add('📈','投資市值 '+short(v),x=>x.mv>=v));
- [1,3,5,10].forEach(v=>add('🧺','持有 '+v+' 檔投資',x=>x.cnt>=v));
- add('🏢','持有股票',x=>x.stock);add('🪙','持有虛擬貨幣',x=>x.crypto);add('⚖️','股票與虛擬貨幣雙持有',x=>x.stock&&x.crypto);
- add('🌤️','投資報酬為正',x=>x.cost>0&&x.mv>x.cost);add('🔥','投資報酬 10%',x=>x.cost>0&&x.mv/x.cost>=1.1);add('🚀','投資報酬 50%',x=>x.cost>0&&x.mv/x.cost>=1.5);
- add('🌱','開始記帳',x=>x.inc>0&&x.exp>0);add('🎁','領到年終獎金',()=>D.inc.some(r=>r.f==='y'&&r.a>0));
- add('🧩','3 種收入來源',x=>x.incN>=3);add('🌈','5 種收入來源',x=>x.incN>=5);
- add('🎯','配置不超過 100%',x=>x.inc>0&&x.tot<=100);add('🐷','配置留 10% 以上儲蓄',x=>x.inc>0&&x.tot<=90);
- add('🔁','每月定期投資',x=>x.cat['投資']>0);add('📒','記下 8 筆支出',x=>x.expN>=8);
- add('🗂️','盤點 5 項資產',x=>x.astN>=5);add('✅','支出都在配置內',x=>x.within);
- return a})();
 const PUB=[['代理1',x=>'https://api.allorigins.win/raw?url='+encodeURIComponent(x)],['代理2',x=>'https://api.codetabs.com/v1/proxy?quest='+encodeURIComponent(x)]];
 let curTab='inc';
 const log=m=>{const el=$(curTab==='mk'?'mklog':'updlog');if(el)el.textContent+=m+'\n'};
@@ -244,28 +236,24 @@ async function getFx(){
  log('匯率取得失敗，沿用 '+D.fx);return D.fx}
 async function updatePrices(){
  if(busy)return;busy=true;const st=$('updst');st.textContent='更新價格中…';$('updlog').textContent='';
- let ok=0,fail=0,fxv=null;const cache={};
- const mark=(h,p,src)=>{if(p>0){h.p=p;h.u=today();ok++;log('✔ '+h.sym+' = '+p+'（'+src+'）')}else{fail++;log('✘ '+h.sym+' 所有來源都失敗')}};
+ let ok=0,fail=0,fxv=null;
+ const code=h=>h.sym.trim().toUpperCase().replace(/\.TWO?$/,'');
+ const mark=(h,q,src)=>{if(q&&q.p>0){h.p=q.p;h.pc=q.chg!=null?q.p-q.chg:0;if(q.name&&h.t!=='c')h.n=q.name;h.u=today();ok++;log('✔ '+h.sym+' = '+q.p+'（'+src+'）')}else{fail++;log('✘ '+h.sym+' 所有來源都失敗')}};
  try{
   const cs=D.inv.filter(h=>h.t==='c'&&h.sym.trim());
   if(cs.length){log('虛擬貨幣：CoinGecko');
-   const j=await getJ('https://api.coingecko.com/api/v3/simple/price?vs_currencies=twd&ids='+[...new Set(cs.map(h=>cgId(h.sym)))].join(','));
-   for(const h of cs){let p=j&&j[cgId(h.sym)]&&j[cgId(h.sym)].twd,src='CoinGecko';
-    if(!(p>0)){log('改用 Coinbase：'+h.sym);const c=await getJ('https://api.coinbase.com/v2/prices/'+h.sym.trim().toUpperCase()+'-USD/spot');const a=c&&c.data&&parseFloat(c.data.amount);
-     if(a>0){fxv=fxv||await getFx();p=a*fxv;src='Coinbase×匯率'}}
-    mark(h,p,src)}}
-  for(const h of D.inv.filter(h=>h.t==='s'&&h.sym.trim())){
-   const q=h.sym.trim().toUpperCase();let p=null,src='Yahoo';
-   if(/^\d/.test(q)&&!q.includes('.')){
-    log('台股 '+q+'：證交所');
-    if(!cache.tse)cache.tse=await arr('https://openapi.twse.com.tw/v1/exchangeReport/STOCK_DAY_ALL');
-    let r=cache.tse.find(x=>x.Code===q);p=r&&parseFloat(r.ClosingPrice);src='證交所收盤價';
-    if(!(p>0)){log('改查櫃買');if(!cache.otc)cache.otc=await arr('https://www.tpex.org.tw/openapi/v1/tpex_mainboard_daily_close_quotes');
-     r=cache.otc.find(x=>x.SecuritiesCompanyCode===q);p=r&&parseFloat(r.Close);src='櫃買收盤價'}
-    if(!(p>0)){log('改用 Yahoo');src='Yahoo';p=await yahoo(q+'.TW')||await yahoo(q+'.TWO')}
-   }else{log('美股 '+q+'：Yahoo');p=await yahoo(q);
-    if(!p){log('改用 Stooq');src='Stooq';p=await stooq(q)}}
-   mark(h,p,src)}
+   const j=await getJ('https://api.coingecko.com/api/v3/simple/price?vs_currencies=twd&include_24hr_change=true&ids='+[...new Set(cs.map(h=>cgId(h.sym)))].join(','));
+   for(const h of cs){const r=j&&j[cgId(h.sym)];let src='CoinGecko',q=r&&r.twd>0?{p:r.twd,chg:r.twd_24h_change!=null?r.twd-r.twd/(1+r.twd_24h_change/100):null}:null;
+    if(!q){log('改用 Coinbase：'+h.sym);const c=await getJ('https://api.coinbase.com/v2/prices/'+h.sym.trim().toUpperCase()+'-USD/spot');const a=c&&c.data&&parseFloat(c.data.amount);
+     if(a>0){fxv=fxv||await getFx();q={p:a*fxv,chg:null};src='Coinbase×匯率'}}
+    if(q)h.n=h.sym.trim().toUpperCase();
+    mark(h,q,src)}}
+  const ss=D.inv.filter(h=>h.t==='s'&&h.sym.trim()),tws=ss.filter(isTW);let m={};
+  if(tws.length){log('台股：證交所即時報價');m=await qTW(tws.flatMap(h=>['tse_'+code(h)+'.tw','otc_'+code(h)+'.tw']))}
+  for(const h of ss){let q=null,src='證交所';
+   if(isTW(h)){q=m[code(h)];if(!q){log('改用 Yahoo：'+h.sym);src='Yahoo';q=await qYahoo(code(h)+'.TW')||await qYahoo(code(h)+'.TWO')}}
+   else{log('美股 '+h.sym+'：Yahoo');src='Yahoo';q=await qYahoo(h.sym.trim().toUpperCase())}
+   mark(h,q,src)}
   if(!fxv)await getFx();
   if(ok&&!fail)D.lastDay=today();
  }catch(e){fail++;log('錯誤：'+(e.message||e))}
@@ -273,7 +261,6 @@ async function updatePrices(){
  st.textContent=!(ok+fail)?'還沒有投資項目':fail?`${ok} 項已更新，${fail} 項失敗，可手動輸入現價（見下方更新記錄）`:`已更新 ${ok} 項　${new Date().toLocaleTimeString('zh-TW',{hour:'2-digit',minute:'2-digit'})}`;
  renderInv();$('fx').value=Math.round(D.fx*100)/100;refresh();
 }
-
 const Q={};
 const MK=[['加權指數','tw','t00',''],['台指期','fut',0,''],['台指期盤後','fut',1,''],['NASDAQ','y','^IXIC',''],['S&P 500','y','^GSPC',''],['費城半導體','y','^SOX',''],['布蘭特原油','y','BZ=F','US$ '],['黃金','y','GC=F','US$ '],['比特幣','y','BTC-USD','US$ ']];
 const mkKey=m=>m[1]==='tw'?'t00':m[1]==='fut'?'f'+m[2]:m[1]==='vix'?'vix':m[2];
@@ -323,6 +310,76 @@ function renderMarket(){
  $('mk-watch').innerHTML=D.watch.map((w,i)=>{const k=w.sym.trim().toUpperCase(),q=Q[k];return `<div class="row"><div style="flex:1 1 200px;display:flex;justify-content:space-between;gap:8px;align-items:baseline"><span><b>${esc(q&&q.name||w.sym)}</b> <small style="color:var(--mute)">${esc(w.sym)}</small></span><b class="${q?cls(q.chg):''}" style="font-size:20px">${q?fn(q.p):'—'}</b></div><button class="x" data-wdel="${i}" aria-label="移除">✕</button><div class="res">${q?`${chgTxt(q)}　<small>開盤 ${fn(q.o)}　最高 ${fn(q.h)}　最低 ${fn(q.l)}${q.t?'　'+q.t:''}</small>`:`<small>${k in Q?'未取得（代號錯誤或來源失敗）':'尚未更新'}</small>`}</div></div>`}).join('');
 }
 function addWatch(){const v=$('wIn').value.trim().toUpperCase();if(!v)return;if(!D.watch.some(w=>w.sym.trim().toUpperCase()===v))D.watch.push({sym:v});$('wIn').value='';save();renderMarket();refreshMarket()}
+function invStats(){
+ const fx=D.fx||32;
+ const rows=D.inv.map((h,i)=>{const k=curOf(h)==='USD'?fx:1,q=h.q||0,p=h.p||0,pc=h.pc||0,mv=q*p*k,cost=h.cost||0;
+  return {i,h,mv,cost,pl:mv-cost,today:pc>0&&p>0?q*(p-pc)*k:0,grp:h.t==='c'?'加密貨幣':isTW(h)?'台股':'美股',name:h.n||h.sym||'未命名'}});
+ const sum=f=>rows.reduce((s,r)=>s+f(r),0);
+ return {rows,mv:sum(r=>r.mv),cost:sum(r=>r.cost),pl:sum(r=>r.pl),today:sum(r=>r.today),smv:sum(r=>r.h.t==='s'?r.mv:0),cmv:sum(r=>r.h.t==='c'?r.mv:0)}}
+const sgn=v=>(v>0?'+':'')+fmt(v);
+const fmtS=v=>(v<0?'-':'')+short(Math.round(Math.abs(v)));
+const tileH=(l,v,c,sub)=>`<div class="tile"><small>${l}</small><b class="${c||''}">${v}</b>${sub?`<small>${sub}</small>`:''}</div>`;
+function renderInvSum(S){
+ const pct=S.cost>0?S.pl/S.cost*100:null;
+ $('inv-sum').innerHTML=tileH('投資總資產',fmt(S.mv),'','成本 '+fmt(S.cost))
+  +tileH('今日損益',sgn(S.today),cls(S.today),'休市時為最近交易日')
+  +tileH('累積損益',sgn(S.pl),cls(S.pl),pct==null?'':(pct>0?'+':'')+pct.toFixed(2)+'%')
+  +tileH('股票市值',fmt(S.smv),'','成本 '+fmt(S.rows.reduce((s,r)=>s+(r.h.t==='s'?r.cost:0),0)))
+  +tileH('加密貨幣市值',fmt(S.cmv),'','成本 '+fmt(S.rows.reduce((s,r)=>s+(r.h.t==='c'?r.cost:0),0)))
+  +tileH('總成本',fmt(S.cost));
+}
+const GC={'台股':'var(--sky)','美股':'var(--coin)','加密貨幣':'#c792ea'};
+function renderAnalysis(S){
+ const el=$('an-out'),R=S.rows.filter(r=>r.mv>0||r.cost>0);
+ if(!R.length){el.innerHTML='<p class="hint">還沒有持股。到「投資」分頁新增股票或虛擬貨幣，這裡會自動分析。</p>';return}
+ const T=S.mv||1,g={};R.forEach(r=>g[r.grp]=(g[r.grp]||0)+r.mv);
+ const gk=Object.keys(g).sort((a,b)=>g[b]-g[a]),byMv=[...R].sort((a,b)=>b.mv-a.mv),byPl=[...R].sort((a,b)=>b.pl-a.pl);
+ const top=byMv[0],tp=top.mv/T*100,win=R.filter(r=>r.pl>0).length,cp=(g['加密貨幣']||0)/T*100,tips=[];
+ if(R.length>1&&tp>50)tips.push(`${esc(top.name)} 占投資總資產 ${tp.toFixed(1)}%，集中度偏高。`);
+ if(cp>30)tips.push(`加密貨幣占 ${cp.toFixed(1)}%，價格波動通常比股票大。`);
+ if(R.length<3)tips.push(`目前只有 ${R.length} 檔持股，分散程度有限。`);
+ if(!tips.length)tips.push('目前沒有明顯過度集中的情況。');
+ const best=byPl[0],worst=byPl[byPl.length-1];
+ el.innerHTML=`<div class="tiles">${tileH('持股檔數',R.length+' 檔')}${tileH('賺錢的持股',win+' / '+R.length)}${tileH('最大持股',esc(top.name),'',tp.toFixed(1)+'%')}${tileH('損益最高',esc(best.name),cls(best.pl),sgn(best.pl))}${tileH('損益最低',esc(worst.name),cls(worst.pl),sgn(worst.pl))}</div>
+ <div class="h3x">資產類別占比</div><div class="bar2">${gk.map(k=>`<i style="width:${g[k]/T*100}%;background:${GC[k]||'#888'}"></i>`).join('')}</div>
+ <div class="legend" style="margin-bottom:6px">${gk.map(k=>`<span><i style="background:${GC[k]||'#888'}"></i>${k} ${(g[k]/T*100).toFixed(1)}%（${fmt(g[k])}）</span>`).join('')}</div>
+ <div class="h3x">持股明細</div><div style="overflow-x:auto"><table class="tbl"><tr><th>持股</th><th>類別</th><th>市值</th><th>占比</th><th>損益</th><th>報酬率</th></tr>${byMv.map(r=>`<tr><td>${esc(r.name)}<br><small style="color:var(--mute)">${esc(r.h.sym)}</small></td><td>${r.grp}</td><td>${fmt(r.mv)}</td><td>${(r.mv/T*100).toFixed(1)}%</td><td class="${cls(r.pl)}">${sgn(r.pl)}</td><td class="${cls(r.pl)}">${r.cost>0?(r.pl>0?'+':'')+(r.pl/r.cost*100).toFixed(1)+'%':'—'}</td></tr>`).join('')}</table></div>
+ <div class="h3x">觀察</div><ul style="margin:0 0 8px;padding-left:20px">${tips.map(t=>`<li>${t}</li>`).join('')}</ul>
+ <p class="hint">以上是依你輸入的數字自動整理，僅供記帳參考，不構成投資建議。紅色代表賺、綠色代表賠。</p>`;
+}
+let trMode='d';
+function plSeries(mode){
+ const ds=Object.keys(D.hist).sort();if(!ds.length)return [];
+ const f=D.hist[ds[0]],keyOf=d=>mode==='d'?d:mode==='m'?d.slice(0,7):d.slice(0,4),last={};
+ ds.forEach(d=>{last[keyOf(d)]=D.hist[d].pl||0});
+ let prev=(f.pl||0)-(f.d||0);
+ return Object.keys(last).sort().map(k=>{const pl=last[k],v=pl-prev;prev=pl;return {k,v,pl}})}
+function chartSVG(pts,SER){
+ const W=640,H=250,L=64,R=14,T=12,B=28,n=pts.length;
+ const vals=pts.flatMap(p=>SER.map(s=>p[1][s[0]]||0));
+ let lo=Math.min(...vals),hi=Math.max(...vals);if(hi===lo){hi+=1;lo-=1}const pad=(hi-lo)*.1;lo-=pad;hi+=pad;
+ const x=i=>L+(n<2?(W-L-R)/2:i*(W-L-R)/(n-1)),y=v=>T+(hi-v)/(hi-lo)*(H-T-B);
+ let g='';for(let j=0;j<4;j++){const v=lo+(hi-lo)*j/3;g+=`<line x1="${L}" x2="${W-R}" y1="${y(v).toFixed(1)}" y2="${y(v).toFixed(1)}" style="stroke:var(--line)" stroke-dasharray="3 4"/><text x="${L-6}" y="${(y(v)+5).toFixed(1)}" text-anchor="end">${fmtS(v)}</text>`}
+ const lines=SER.map(s=>{const d=pts.map((p,i)=>x(i).toFixed(1)+','+y(p[1][s[0]]||0).toFixed(1)).join(' ');
+  return `<polyline points="${d}" fill="none" style="stroke:${s[2]}" stroke-width="2.5" stroke-linejoin="round"/>`+(n<=40?pts.map((p,i)=>`<circle cx="${x(i).toFixed(1)}" cy="${y(p[1][s[0]]||0).toFixed(1)}" r="${n===1?5:3}" style="fill:${s[2]}"/>`).join(''):'')}).join('');
+ return `<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="趨勢圖">${g}${lines}<text x="${L}" y="${H-6}">${pts[0][0]}</text><text x="${W-R}" y="${H-6}" text-anchor="end">${n>1?pts[n-1][0]:''}</text></svg>`}
+function renderTrend(){
+ const el=$('tr-out'),ds=Object.keys(D.hist).sort();
+ if(!ds.length){el.innerHTML='<p class="hint">還沒有紀錄。從今天起，每次打開網站都會自動記下當天的資料，累積幾天後這裡就會出現趨勢圖。</p>';return}
+ let pts;
+ if(trMode==='d')pts=ds.slice(-90).map(d=>[d,D.hist[d]]);
+ else{const g={};ds.forEach(d=>{g[trMode==='m'?d.slice(0,7):d.slice(0,4)]=D.hist[d]});pts=Object.keys(g).sort().slice(trMode==='m'?-36:-20).map(k=>[k,g[k]])}
+ const SER=[['eq','淨值','var(--sky)'],['ta','總資產','var(--coin)'],['mv','投資市值','var(--grass)']];
+ const lastOf=m=>{const a=plSeries(m);return a.length?a[a.length-1]:null};
+ const card=(l,r)=>tileH(l+(r?'（'+r.k+'）':''),r?sgn(r.v):'—',r?cls(r.v):'');
+ const lim=trMode==='d'?60:trMode==='m'?36:20,rows=plSeries(trMode).slice(-lim).reverse();
+ el.innerHTML=`<div class="seg">${[['d','日'],['m','月'],['y','年']].map(([m,l])=>`<button class="btn${trMode===m?'':' alt'}" data-trm="${m}" style="font-size:14px;padding:4px 16px">${l}</button>`).join('')}</div>
+ <div class="box">${chartSVG(pts,SER)}<div class="legend">${SER.map(s=>`<span><i style="background:${s[2]}"></i>${s[1]}</span>`).join('')}</div></div>
+ <div class="h3x">投資損益紀錄</div>
+ <div class="tiles">${card('今日損益',lastOf('d'))}${card('本月損益',lastOf('m'))}${card('本年損益',lastOf('y'))}</div>
+ <div style="overflow-x:auto;margin-top:12px"><table class="tbl"><tr><th>${trMode==='d'?'日期':trMode==='m'?'月份':'年度'}</th><th>當期損益</th><th>累積損益</th></tr>${rows.map(r=>`<tr><td>${r.k}</td><td class="${cls(r.v)}">${sgn(r.v)}</td><td class="${cls(r.pl)}">${sgn(r.pl)}</td></tr>`).join('')}</table></div>
+ <p class="hint" style="margin-top:10px">損益是持股市值減成本的變化（未實現損益），沒有打開網站的日子會合併到下一次紀錄。紅色代表賺、綠色代表賠。</p>`;
+}
 function renderInv(){
  $('l-inv').innerHTML=D.inv.map((h,i)=>{const c=h.t==='c',n=`step="any" type="number" inputmode="decimal" min="0"`;return `<div class="row" data-k="inv" data-i="${i}">
  <label class="f" style="flex:1 1 90px">類型<select data-f="t"><option value="s"${c?'':' selected'}>股票</option><option value="c"${c?' selected':''}>虛擬貨幣</option></select></label>
@@ -362,10 +419,9 @@ function refresh(){
   $('ac'+i).innerHTML=`實際支出 ${fmt(ac)}　`+(ac>am+0.5?`<span class="neg">超過配置 ${fmt(ac-am)}</span>`:`<span class="pos">在配置內</span>`);});
  $('ap9').textContent=(100-tot)+'%';$('am9').textContent=fmt(inc*(100-tot)/100);
  const A=D.ast,L=D.lia,fl=(l,t)=>sum(l.filter(r=>r.t===t),r=>r.a);
- const fx=D.fx||32;let icost=0,imv=0,nS=0,nC=0;
- D.inv.forEach((h,i)=>{const mv=(h.q||0)*(h.p||0)*(curOf(h)==='USD'?fx:1),pl=mv-(h.cost||0);icost+=h.cost||0;imv+=mv;if(h.q>0)h.t==='c'?nC++:nS++;
-  const el=$('iv'+i);if(el)el.innerHTML=`市值 <b>${fmt(mv)}</b>　損益 <b class="${pl>=0?'pos':'neg'}">${fmt(pl)}${h.cost>0?`（${(pl/h.cost*100).toFixed(1)}%）`:''}</b>　<small>${h.u?'價格更新於 '+h.u:'尚未取得價格，可手動輸入現價'}</small>`;});
- $('s-ic').textContent=fmt(icost);$('s-imv').textContent=fmt(imv);const ip=$('s-ipl');ip.textContent=fmt(imv-icost);ip.className=imv>=icost?'pos':'neg';
+ const ST=invStats(),icost=ST.cost,imv=ST.mv,nS=ST.rows.filter(r=>r.h.t==='s'&&r.h.q>0).length,nC=ST.rows.filter(r=>r.h.t==='c'&&r.h.q>0).length;
+ ST.rows.forEach(r=>{const el=$('iv'+r.i);if(el)el.innerHTML=`市值 <b>${fmt(r.mv)}</b>　損益 <b class="${cls(r.pl)}">${fmt(r.pl)}${r.cost>0?`（${(r.pl/r.cost*100).toFixed(1)}%）`:''}</b>　<small>今日 <span class="${cls(r.today)}">${fmt(r.today)}</span>　${r.h.u?'更新於 '+r.h.u:'尚未取得價格，可手動輸入現價'}</small>`});
+ renderInvSum(ST);
  const ca=fl(A,'c'),na=fl(A,'n')+imv,cl=fl(L,'c'),nl=fl(L,'n'),TA=ca+na,TL=cl+nl,EQ=TA-TL;
  $('eq').innerHTML=`資產 ${fmt(TA)} ＝ 負債 ${fmt(TL)} ＋ 淨值 ${fmt(EQ)}`;
  const dr=TA>0?TL/TA:null,cr=cl>0?ca/cl:null;
@@ -378,26 +434,8 @@ function refresh(){
  <div class="box"><h3>負債與淨值</h3>${ln('流動負債',fmt(cl),'t')}${items(L,'c')}${ln('非流動負債',fmt(nl),'t')}${items(L,'n')}${ln('負債總額',fmt(TL),'t')}${ln('淨值（權益）',fmt(EQ),'t')}</div></div>
  <div class="ratio"><div class="box"><b>負債比率</b>（總負債 ÷ 總資產）<br><span class="badge ${drB[1]}">${drB[2]}</span> <b style="font-size:20px">${drB[0]}</b></div>
  <div class="box"><b>流動比率</b>（流動資產 ÷ 流動負債）<br><span class="badge ${crB[1]}">${crB[2]}</span> <b style="font-size:20px">${crB[0]}</b></div></div>`;
- let lv=0;TH.forEach((v,i)=>{if(EQ>=v)lv=i});
- const custom=D.goal>0,target=custom?D.goal:(lv<99?TH[lv+1]:null),base=custom?0:TH[lv];
- const pct=target?Math.max(0,Math.min(1,(EQ-base)/(target-base))):1;
- const contrib=sur+cat['投資'];
- let eta='';
- if(target&&EQ<target){eta=contrib>0?(m=>`照目前的節奏（每月增加約 ${fmt(contrib)}，不含投資報酬），約需 ${Math.floor(m/12)} 年 ${m%12} 個月。`)(Math.ceil((target-EQ)/contrib)):'目前每月沒有結餘，先從支出或配置調整，才能前進。';}
- else if(target)eta='目標已達成！';
- const S={EQ,inc,exp,sur,rate:inc>0?contrib/inc:0,TA,TL,ca,cl,dr:dr||0,mv:imv,cost:icost,cnt:nS+nC,stock:nS>0,crypto:nC>0,
-  incN:D.inc.filter(r=>r.a>0).length,expN:D.exp.filter(r=>r.a>0).length,astN:D.ast.filter(r=>r.a>0).length,tot,cat,
-  within:inc>0&&exp>0&&CATS.every(c=>cat[c]<=inc*(D.alloc[c]||0)/100+0.5)};
- const done=ACH.map(a=>a[2](S)),nd=done.filter(Boolean).length;
- $('g-out').innerHTML=`<div class="box"><b style="font:400 20px var(--px)">${lvIcon(lv)} LV${lv+1} ${lvName(lv)}</b>
- <p style="margin:6px 0">目前淨值 <b>${fmt(EQ)}</b>${target?`　→　目標 <b>${fmt(target)}</b>${custom?'（自訂）':'（下一關：LV'+(lv+2)+'）'}`:'　你已通關全部關卡！'}</p>
- <div class="bar"><i style="width:${pct*100}%"></i></div><p class="hint" style="margin:8px 0 0">${eta}</p></div>`;
- $('g-lvs').textContent=`關卡徽章　${lv+1} / 100`;$('g-acs').textContent=`成就徽章　${nd} / ${ACH.length}`;
- $('g-lv').innerHTML=TH.map((v,i)=>`<div class="st${i>lv?' lock':''}${i===lv?' now':''}"><b>${lvIcon(i)}</b>LV${i+1}<small>${lvName(i)}</small><small>${i?short(v)+' 起':'起點'}</small></div>`).join('');
- $('g-ac').innerHTML=ACH.map((a,i)=>`<div class="st${done[i]?'':' lock'}"><b>${a[0]}</b>${a[1]}</div>`).join('');
- $('hLv').textContent='LV'+(lv+1);$('hBar').style.width=pct*100+'%';$('hPct').textContent=Math.round(pct*100)+'%';
- if(lastLv!==null&&lv>lastLv){const t=$('toast');t.innerHTML=`${lvIcon(lv)}<br>升級！LV${lv+1}<br>${lvName(lv)}`;t.classList.add('show');setTimeout(()=>t.classList.remove('show'),2200);}
- lastLv=lv;save();
+ if(TA||TL||imv)D.hist[today()]={ta:TA,tl:TL,eq:EQ,mv:imv,cost:icost,pl:imv-icost,d:ST.today};
+ renderAnalysis(ST);renderTrend();save();
 }
 
 document.addEventListener('input',e=>{
@@ -418,6 +456,7 @@ document.addEventListener('click',e=>{
  else if(t.hasAttribute('data-del')){const r=t.closest('.row');D[r.dataset.k].splice(r.dataset.i,1);renderList(r.dataset.k);refresh();}
  else if(tab){document.querySelectorAll('nav button').forEach(b=>b.setAttribute('aria-selected',b===t));
   document.querySelectorAll('section').forEach(s=>s.classList.toggle('on',s.id==='p-'+tab));scrollTo(0,0);curTab=tab;if(tab==='mk')refreshMarket();}
+ else if(t.dataset.trm){trMode=t.dataset.trm;renderTrend()}
  else if(t.id==='mkr')refreshMarket();
  else if(t.id==='wadd')addWatch();
  else if(t.hasAttribute('data-wdel')){D.watch.splice(+t.dataset.wdel,1);save();renderMarket();}
@@ -425,10 +464,10 @@ document.addEventListener('click',e=>{
  else if(t.id==='byAct'){const mo=r=>r.f==='y'?r.a/12:r.a,tot=D.exp.reduce((s,r)=>s+mo(r),0),inc=D.inc.reduce((s,r)=>s+mo(r),0);
   if(!tot||!inc)return;CATS.forEach(c=>D.alloc[c]=Math.round(D.exp.filter(r=>r.c===c).reduce((s,r)=>s+mo(r),0)/inc*100));
   document.querySelectorAll('.rg').forEach(g=>g.value=D.alloc[g.dataset.c]);refresh();}
- else if(t.id==='reset'&&confirm('確定要清除全部資料嗎？')){D=def();$('goal').value='';['inc','exp','ast','lia','inv'].forEach(renderList);renderAlloc();lastLv=null;refresh();}
+ else if(t.id==='reset'&&confirm('確定要清除全部資料嗎？')){D=def();['inc','exp','ast','lia','inv'].forEach(renderList);renderAlloc();lastLv=null;refresh();}
 });
 ['inc','exp','ast','lia','inv'].forEach(renderList);renderAlloc();
-if(D.goal)$('goal').value=D.goal;$('fx').value=Math.round(D.fx*100)/100;$('px').value=D.proxy;
+$('fx').value=Math.round(D.fx*100)/100;$('px').value=D.proxy;
 refresh();
 const due=()=>D.inv.length&&D.lastDay!==today();
 if(due())updatePrices();
