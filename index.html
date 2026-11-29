@@ -136,6 +136,7 @@ summary{font:400 18px var(--px);cursor:pointer;margin:18px 0 0}
  <h2>行情</h2>
  <p class="hint">市場指數與自選股的現價、漲跌、漲幅、開盤價。停在這個分頁時每 30 秒自動更新。紅漲綠跌。台指期與台股即時報價需要先在「投資」分頁填好價格轉接網址。</p>
  <div class="goal"><button class="btn alt" id="mkr">立即更新</button><span class="hint" id="mkst" style="margin:0"></span></div>
+ <label class="f" style="margin:0 0 12px"><span>期交所專用轉接網址（選填：台指期抓不到時才需要）</span><input id="px2" placeholder="https://xxxx.deno.dev"></label>
  <div class="tiles" id="mk-tiles"></div>
  <h3 style="font:400 18px var(--px);margin:22px 0 8px">自選股（不用持有也能看）</h3>
  <div id="mk-watch"></div>
@@ -179,7 +180,7 @@ ast:[{n:'現金與活存',a:0,t:'c'},{n:'不動產',a:0,t:'n'}],inv:[],fx:32,las
 lia:[{n:'信用卡',a:0,t:'c'},{n:'房貸',a:0,t:'n'}],
 alloc:{生活開銷:40,固定支出:25,投資:20,娛樂:5,其他:0},goal:0});
 let D;try{D=JSON.parse(localStorage.getItem('mq-family-v1'))}catch(e){}
-D=D||def();D.inv=D.inv||[];D.fx=D.fx||32;D.lastDay=D.lastDay||'';D.proxy=D.proxy||'';D.watch=D.watch||[{sym:'2330'},{sym:'NVDA'}];
+D=D||def();D.inv=D.inv||[];D.fx=D.fx||32;D.lastDay=D.lastDay||'';D.proxy=D.proxy||'';D.proxy2=D.proxy2||'';D.watch=D.watch||[{sym:'2330'},{sym:'NVDA'}];
 const save=()=>{try{localStorage.setItem('mq-family-v1',JSON.stringify(D))}catch(e){}};
 const fmt=n=>(n<0?'-':'')+'NT$ '+Math.round(Math.abs(n)).toLocaleString('zh-TW');
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
@@ -220,10 +221,13 @@ const log=m=>{const el=$(curTab==='mk'?'mklog':'updlog');if(el)el.textContent+=m
 let busy=false;
 const NODIRECT=new Set();
 async function getText(u,pub,o){
- o=o||{};const L=[],host=(u.match(/^https?:\/\/([^\/]+)/)||[])[1];
- if(!NODIRECT.has(host))L.push(['直連',x=>x]);
- if(D.proxy)L.push(['自架轉接',x=>D.proxy.replace(/\/+$/,'')+'/?url='+encodeURIComponent(x)]);
- else if(pub&&!o.method)L.push(...PUB);
+ o=o||{};const L=[],host=(u.match(/^https?:\/\/([^\/]+)/)||[])[1]||'',isTF=/taifex\.com\.tw$/.test(host);
+ if(isTF&&D.proxy2)L.push(['期交所轉接',x=>D.proxy2.replace(/\/+$/,'')+'/?url='+encodeURIComponent(x)]);
+ else{
+  if(!NODIRECT.has(host))L.push(['直連',x=>x]);
+  if(D.proxy)L.push(['自架轉接',x=>D.proxy.replace(/\/+$/,'')+'/?url='+encodeURIComponent(x)]);
+  if(pub&&!o.method&&(!D.proxy||o.fb))L.push(...PUB);
+ }
  for(const [w,f] of L){
   try{const r=await Promise.race([fetch(f(u),o.method?{method:o.method,body:o.body,headers:o.headers}:undefined),new Promise((_,no)=>setTimeout(()=>no(new Error('逾時')),9000))]);if(r.ok)return await r.text();log('  '+host+' '+w+' HTTP '+r.status)}
   catch(e){log('  '+host+' '+w+' 失敗：'+(e.message||e));if(w==='直連'&&/fetch/i.test(String(e.message)))NODIRECT.add(host)}}
@@ -272,7 +276,7 @@ async function updatePrices(){
 }
 
 const Q={};
-const MK=[['加權指數','tw','t00',''],['台指期','fut',0,''],['台指期盤後','fut',1,''],['台指選擇權 VIX','vix',0,''],['NASDAQ','y','^IXIC',''],['S&P 500','y','^GSPC',''],['費城半導體','y','^SOX',''],['布蘭特原油','y','BZ=F','US$ '],['黃金','y','GC=F','US$ '],['比特幣','y','BTC-USD','US$ ']];
+const MK=[['加權指數','tw','t00',''],['台指期','fut',0,''],['台指期盤後','fut',1,''],['NASDAQ','y','^IXIC',''],['S&P 500','y','^GSPC',''],['費城半導體','y','^SOX',''],['布蘭特原油','y','BZ=F','US$ '],['黃金','y','GC=F','US$ '],['比特幣','y','BTC-USD','US$ ']];
 const mkKey=m=>m[1]==='tw'?'t00':m[1]==='fut'?'f'+m[2]:m[1]==='vix'?'vix':m[2];
 const num=x=>{const v=parseFloat(String(x==null?'':x).replace(/,/g,''));return isFinite(v)?v:null};
 const mkQ=(p,prev,o,h,l,t,name)=>({p,chg:prev>0?p-prev:null,pct:prev>0?(p-prev)/prev*100:null,o:o>0?o:null,h:h>0?h:null,l:l>0?l:null,t:t||'',name:name||''});
@@ -297,11 +301,6 @@ async function qFut(mt){
  if(!r)return null;
  const t=String(r.CTime||'').replace(/^(\d\d)(\d\d)(\d\d)$/,'$1:$2:$3');
  return mkQ(num(r.CLastPrice),num(r.CRefPrice),num(r.COpenPrice),num(r.CHighPrice),num(r.CLowPrice),t,r.DispCName)}
-async function qVix(){
- const t=await getText('https://info512.taifex.com.tw/Future/VIXQuote_Norl.aspx',true);if(!t)return null;
- const x=t.replace(/<[^>]*>/g,' ').replace(/&nbsp;/g,' ').replace(/\s+/g,' ');
- const m=x.match(/(\d+\.\d+) (\d+\.\d+) (\d+\.\d+) (\d+\.\d+) (\d+\.\d+) (\d\d:\d\d:\d\d)/);
- return m?mkQ(+m[1],+m[5],+m[2],+m[3],+m[4],m[6],'VIX'):null}
 let mbusy=false;
 async function refreshMarket(){
  if(mbusy)return;mbusy=true;$('mkst').textContent='更新行情中…';$('mklog').textContent='';
@@ -311,7 +310,7 @@ async function refreshMarket(){
   safe(async()=>{const m=await qTW(['tse_t00.tw',...TW.flatMap(c=>['tse_'+c+'.tw','otc_'+c+'.tw'])]);
    Q.t00=m.t00||await qYahoo('^TWII');
    for(const c of TW)Q[c]=m[c]||await qYahoo(c+'.TW')||await qYahoo(c+'.TWO')}),
-  safe(async()=>{Q.f0=await qFut(0)}),safe(async()=>{Q.f1=await qFut(1)}),safe(async()=>{Q.vix=await qVix()}),
+  safe(async()=>{Q.f0=await qFut(0)}),safe(async()=>{Q.f1=await qFut(1)}),
   ...MK.filter(m=>m[1]==='y').map(m=>safe(async()=>{Q[m[2]]=await qYahoo(m[2])})),
   ...W.filter(c=>!TW.includes(c)).map(c=>safe(async()=>{Q[c]=await qYahoo(c)}))]);
  mbusy=false;$('mkst').textContent='更新於 '+new Date().toLocaleTimeString('zh-TW',{hour:'2-digit',minute:'2-digit',second:'2-digit'});
@@ -405,6 +404,7 @@ function refresh(){
 document.addEventListener('input',e=>{
  const r=e.target.closest('.row');
  if(r){const f=e.target.dataset.f,it=D[r.dataset.k][r.dataset.i];it[f]=NUM.includes(f)?Math.max(0,+e.target.value||0):e.target.value;refresh();return}
+ if(e.target.id==='px2'){D.proxy2=e.target.value.trim();save();return}
  if(e.target.id==='px'){D.proxy=e.target.value.trim();save();return}
  if(e.target.id==='fx'){D.fx=+e.target.value>0?+e.target.value:32;refresh();return}
  if(e.target.id==='goal'){D.goal=Math.max(0,+e.target.value||0);refresh();return}
@@ -430,7 +430,7 @@ document.addEventListener('click',e=>{
  else if(t.id==='reset'&&confirm('確定要清除全部資料嗎？')){D=def();$('goal').value='';['inc','exp','ast','lia','inv'].forEach(renderList);renderAlloc();lastLv=null;refresh();}
 });
 ['inc','exp','ast','lia','inv'].forEach(renderList);renderAlloc();
-if(D.goal)$('goal').value=D.goal;$('fx').value=Math.round(D.fx*100)/100;$('px').value=D.proxy;
+if(D.goal)$('goal').value=D.goal;$('fx').value=Math.round(D.fx*100)/100;$('px').value=D.proxy;$('px2').value=D.proxy2;
 refresh();
 const due=()=>D.inv.length&&D.lastDay!==today();
 if(due())updatePrices();
